@@ -1,0 +1,32 @@
+name: Daily Pharmacy News Agent
+
+on:
+  schedule:
+    # Runs at 11:00 UTC daily (~6am Eastern / 5am Central).
+    # Adjust the cron to whatever time you want the feed refreshed.
+    - cron: "0 11 * * *"
+  workflow_dispatch: {} # lets you trigger it manually from the Actions tab to test
+
+jobs:
+  run-agent:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm install
+        working-directory: ./pharmacy-news-agent
+
+      - name: Run news agent
+        working-directory: ./pharmacy-news-agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node fetch-and-summarize.js
