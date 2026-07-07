@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pharmacy News Feed | OctopusRx</title>
+<meta name="description" content="Daily pharmacy and drug-safety news, summarized for pharmacists." />
+<style>
+  :root {
+    --bg-dark: #0d0b1a;
+    --purple: #7c3aed;
+    --pink: #ec4899;
+    --card-bg: rgba(255, 255, 255, 0.06);
+    --card-border: rgba(255, 255, 255, 0.12);
+    --text-main: #f2f0f8;
+    --text-muted: #b3aecb;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--text-main);
+    background: var(--bg-dark);
+    min-height: 100vh;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* Animated radial gradient background, matching the rest of the site */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(circle at 20% 20%, rgba(124, 58, 237, 0.25), transparent 45%),
+      radial-gradient(circle at 80% 30%, rgba(236, 72, 153, 0.2), transparent 45%),
+      radial-gradient(circle at 50% 80%, rgba(124, 58, 237, 0.18), transparent 50%);
+    animation: drift 18s ease-in-out infinite alternate;
+    z-index: 0;
+  }
+
+  @keyframes drift {
+    0% { transform: scale(1) translate(0, 0); }
+    100% { transform: scale(1.15) translate(2%, -2%); }
+  }
+
+  .navbar {
+    position: relative;
+    z-index: 2;
+    background: linear-gradient(90deg, var(--purple), var(--pink));
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 1.2rem;
+  }
+
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 40px 20px 80px;
+  }
+
+  h1 {
+    font-size: 1.9rem;
+    margin-bottom: 4px;
+  }
+
+  .subhead {
+    color: var(--text-muted);
+    margin-bottom: 32px;
+    font-size: 0.95rem;
+  }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-radius: 16px;
+    padding: 22px 24px;
+    margin-bottom: 18px;
+  }
+
+  .card-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .badge {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #fff;
+    background: linear-gradient(90deg, var(--purple), var(--pink));
+    padding: 4px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .date {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .card h2 {
+    font-size: 1.15rem;
+    margin: 0 0 8px;
+    line-height: 1.35;
+  }
+
+  .card p {
+    color: var(--text-main);
+    line-height: 1.55;
+    margin: 0 0 14px;
+    font-size: 0.95rem;
+  }
+
+  .card a.source-link {
+    color: #f5c1e0;
+    font-size: 0.88rem;
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .card a.source-link:hover { text-decoration: underline; }
+
+  .state-msg {
+    color: var(--text-muted);
+    text-align: center;
+    padding: 40px 0;
+  }
+
+  footer {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    padding: 24px 0 40px;
+  }
+</style>
+</head>
+<body>
+
+  <div class="navbar">🐙 OctopusRx</div>
+
+  <main>
+    <h1>Pharmacy News Feed</h1>
+    <p class="subhead">Daily clinical and drug-safety headlines, summarized for pharmacists. Updated automatically every morning.</p>
+
+    <div id="feed">
+      <div class="state-msg">Loading latest posts…</div>
+    </div>
+  </main>
+
+  <footer>
+    🐙 OctopusRx &middot; Headlines aggregated from Drugs.com and FDA sources. Attribution: "Drugs.com Headline News".
+  </footer>
+
+  <script>
+    // --- Fill these in with your project's values ---
+    // SUPABASE_ANON_KEY is safe to expose client-side: Row Level Security only
+    // allows public SELECT (read) on this table, never insert/update/delete.
+    const SUPABASE_URL = "https://YOUR-PROJECT-REF.supabase.co";
+    const SUPABASE_ANON_KEY = "YOUR_PUBLIC_ANON_KEY";
+
+    const feedEl = document.getElementById("feed");
+
+    function timeAgo(dateStr) {
+      const diffMs = Date.now() - new Date(dateStr).getTime();
+      const hours = Math.floor(diffMs / 3600000);
+      if (hours < 1) return "just now";
+      if (hours < 24) return hours + "h ago";
+      const days = Math.floor(hours / 24);
+      return days + "d ago";
+    }
+
+    async function loadFeed() {
+      try {
+        const res = await fetch(
+          `${SUPABASE_URL}/rest/v1/pharmacy_news_posts?select=*&order=created_at.desc&limit=30`,
+          {
+            headers: {
+              apikey: SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+            },
+          }
+        );
+
+        if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+        const posts = await res.json();
+
+        if (!posts.length) {
+          feedEl.innerHTML = '<div class="state-msg">No posts yet. Check back soon.</div>';
+          return;
+        }
+
+        feedEl.innerHTML = posts
+          .map(
+            (post) => `
+            <article class="card">
+              <div class="card-meta">
+                <span class="badge">${escapeHtml(post.source_name)}</span>
+                <span class="date">${timeAgo(post.created_at)}</span>
+              </div>
+              <h2>${escapeHtml(post.title)}</h2>
+              <p>${escapeHtml(post.summary)}</p>
+              <a class="source-link" href="${post.source_url}" target="_blank" rel="noopener noreferrer">Read full article →</a>
+            </article>
+          `
+          )
+          .join("");
+      } catch (err) {
+        console.error(err);
+        feedEl.innerHTML = '<div class="state-msg">Couldn\'t load the news feed right now. Please try again shortly.</div>';
+      }
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement("div");
+      div.textContent = str || "";
+      return div.innerHTML;
+    }
+
+    loadFeed();
+  </script>
+
+</body>
+</html>
